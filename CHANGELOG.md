@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.4]
+
+### Security
+
+- **Pierwszy kontakt z userem bez ról z JWT** (audyt S2, 2026-12). `UserMirrorSyncer::upsert()` tworzy lokalną
+  kopię (Doctrine i stateless) z pustymi rolami panelu. Wcześniej brał `panel_roles` z JWT — a JWT jest SSO dla
+  wszystkich paneli, więc były to role panelu, na którym user się ZALOGOWAŁ (np. ADMIN w edytorze). Przy awarii
+  auth servera (`AuthValidationListener` fail-open) user mógł dostać w tym panelu cudze role. Teraz role
+  ustawia wyłącznie introspekcja (`syncFromMe`, ten sam request). Już zsynchronizowani userzy — bez zmian.
+- **Porty:** przy pierwszym kontakcie zakładaj usera bez ról; role tylko z `/api/auth/backend/introspect`
+  (port AFS już tak robi).
+
 ## [0.8.3]
 
 ### Docs

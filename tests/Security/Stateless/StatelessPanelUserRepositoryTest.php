@@ -17,16 +17,17 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 
 final class StatelessPanelUserRepositoryTest extends TestCase
 {
-    public function testFirstRequestBuildsTheUserFromJwtClaims(): void
+    public function testFirstRequestBuildsTheUserFromJwtClaimsWithoutTheirPanelRoles(): void
     {
         $repository = new StatelessPanelUserRepository(new ArrayAdapter(), new NullLogger());
         $id = Uuid::uuid4();
 
-        $user = (new UserMirrorSyncer($repository))->upsert($this->claims($id, ['EDIT']));
+        // JWT panel_roles belong to the panel the user logged in on — never this panel's roles (S2).
+        $user = (new UserMirrorSyncer($repository))->upsert($this->claims($id, ['EDIT', 'ADMIN']));
 
         self::assertInstanceOf(StatelessPanelUser::class, $user);
         self::assertSame('jan@example.com', $user->getUserIdentifier());
-        self::assertSame(['ROLE_USER', 'ROLE_EDIT'], $user->getRoles());
+        self::assertSame(['ROLE_USER'], $user->getRoles());
     }
 
     public function testRolesFromMePropagateToTheNextRequestDespiteStaleJwt(): void
