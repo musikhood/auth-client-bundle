@@ -35,6 +35,9 @@ final readonly class AuthCookieFactory
     private const REFRESH_COOKIE_LIFETIME_SECONDS = 2592000;
 
     public const SAME_SITE_VALUES = ['lax', 'strict', 'none'];
+    /** „Zapamiętaj urządzenie” (audyt W5): nazwa jak na auth serverze, 30 dni jak TrustedDevice::TTL_DAYS. */
+    public const TRUSTED_DEVICE_COOKIE = 'trusted_device';
+    private const TRUSTED_DEVICE_COOKIE_LIFETIME_SECONDS = 2592000;
 
     private ?string $cookieDomain;
 
@@ -85,6 +88,15 @@ final readonly class AuthCookieFactory
             value: $tokens->refreshToken,
             expiresAt: $now + self::REFRESH_COOKIE_LIFETIME_SECONDS,
         ));
+
+        // Należy do urządzenia, nie do sesji — clear() (wylogowanie) go nie usuwa.
+        if (null !== $tokens->deviceToken) {
+            $response->headers->setCookie($this->buildCookie(
+                name: self::TRUSTED_DEVICE_COOKIE,
+                value: $tokens->deviceToken,
+                expiresAt: $now + self::TRUSTED_DEVICE_COOKIE_LIFETIME_SECONDS,
+            ));
+        }
     }
 
     public function clear(Response $response): void

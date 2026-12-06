@@ -69,7 +69,9 @@ final readonly class AuthBackendClient
         $payload = $this->request(
             'POST',
             '/api/auth/backend/login',
-            options: $this->backendOptions(['email' => $email, 'password' => $password], $device),
+            // device_token: „zapamiętane urządzenie” (ciasteczko trusted_device) — bez niego
+            // auth_core zawsze pyta o kod 2FA (audyt W5).
+            options: $this->backendOptions(['email' => $email, 'password' => $password, 'device_token' => $this->clientContext?->trustedDeviceToken()], $device),
         );
 
         return $this->buildTokenPair($payload);
@@ -436,10 +438,13 @@ final readonly class AuthBackendClient
             );
         }
 
+        $deviceToken = $payload['device_token'] ?? null;
+
         return new TokenPair(
             accessToken: $token,
             refreshToken: $refresh,
             refreshTokenExpiresAt: (new \DateTimeImmutable())->setTimestamp($expiration),
+            deviceToken: is_string($deviceToken) && ClientContextProvider::isWellFormedDeviceToken($deviceToken) ? $deviceToken : null,
         );
     }
 

@@ -147,6 +147,46 @@ final class AuthBackendClientMfaTest extends TestCase
         self::assertSame(['refresh_token' => 'rt', 'device' => ['os' => 'macOS']], json_decode((string) $captured[1]['options']['body'], true));
     }
 
+    public function testRememberedDeviceTokenRoundTrip(): void
+    {
+        $captured = [];
+        $http = new MockHttpClient(function (string $method, string $url, array $options) use (&$captured): MockResponse {
+            $captured[] = $options;
+
+            return $this->json(200, self::TOKENS + ['device_token' => str_repeat('d', 43)]);
+        });
+
+        $browser = Request::create('/api/login', 'POST', cookies: ['trusted_device' => str_repeat('d', 43)]);
+        $stack = new RequestStack();
+        $stack->push($browser);
+        $client = new AuthBackendClient($http, new NullLogger(), 'https://auth.example', 'cid', 'csecret', 5.0, 10.0, new ClientContextProvider($stack));
+
+        // Login sends the browser's trusted_device cookie as device_token (audit W5).
+        $client->login('a@b.pl', 'pw');
+        self::assertSame(str_repeat('d', 43), json_decode((string) $captured[0]['body'], true)['device_token'] ?? null);
+
+        // 2FA with remember_device: the token from auth_core lands on the TokenPair.
+        self::assertSame(str_repeat('d', 43), $client->loginMfa('t1', '123456', null, true)->deviceToken);
+        // Only login carries device_token.
+        self::assertArrayNotHasKey('device_token', json_decode((string) $captured[1]['body'], true));
+    }
+
+    public function testMalformedDeviceTokensAreDropped(): void
+    {
+        $captured = [];
+        $http = new MockHttpClient(function (string $method, string $url, array $options) use (&$captured): MockResponse {
+            $captured[] = $options;
+
+            return $this->json(200, self::TOKENS + ['device_token' => 'x;y']);
+        });
+        $stack = new RequestStack();
+        $stack->push(Request::create('/api/login', 'POST', cookies: ['trusted_device' => 'bad cookie']));
+        $client = new AuthBackendClient($http, new NullLogger(), 'https://auth.example', 'cid', 'csecret', 5.0, 10.0, new ClientContextProvider($stack));
+
+        self::assertNull($client->login('a@b.pl', 'pw')->deviceToken);
+        self::assertArrayNotHasKey('device_token', json_decode((string) $captured[0]['body'], true));
+    }
+
     public function testNoRequestStackMeansNoExtraHeaders(): void
     {
         $captured = ['body' => '', 'headers' => []];

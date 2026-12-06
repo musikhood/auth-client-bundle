@@ -10,6 +10,8 @@ namespace Musikhood\AuthClient\Dto;
  * `accessToken` to krótko żyjący JWT (~15 min).
  * `refreshToken` jest nieczytelny, jednorazowy, z długim TTL (30 dni).
  * Refresh token nigdy nie może trafić do frontu.
+ * `deviceToken` przychodzi tylko po 2FA z „zapamiętaj urządzenie” — trafia do
+ * ciasteczka HttpOnly `trusted_device` i wraca jako `device_token` przy logowaniu.
  */
 final readonly class TokenPair
 {
@@ -17,5 +19,6 @@ final readonly class TokenPair
         public string $accessToken,
         public string $refreshToken,
         public \DateTimeImmutable $refreshTokenExpiresAt,
+        public ?string $deviceToken = null,
     ) {}
 }

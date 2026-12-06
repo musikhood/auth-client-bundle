@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Musikhood\AuthClient\Http;
 
+use Musikhood\AuthClient\Cookie\AuthCookieFactory;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -96,6 +97,21 @@ final readonly class ClientContextProvider
         $value = strtolower(trim($value));
 
         return 1 === preg_match('/^[a-f0-9]{64}$/', $value) ? $value : null;
+    }
+
+    /**
+     * Token „zapamiętanego urządzenia” z ciasteczka `trusted_device` przeglądarki albo null.
+     */
+    public function trustedDeviceToken(): ?string
+    {
+        $value = $this->requestStack->getMainRequest()?->cookies->get(AuthCookieFactory::TRUSTED_DEVICE_COOKIE);
+
+        return is_string($value) && self::isWellFormedDeviceToken($value) ? $value : null;
+    }
+
+    public static function isWellFormedDeviceToken(string $token): bool
+    {
+        return 1 === preg_match('/^[A-Za-z0-9_-]{43}$/', $token);
     }
 
     /**
