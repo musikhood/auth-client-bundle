@@ -15,11 +15,15 @@ use Symfony\Component\HttpFoundation\RequestStack;
  *   - `X-Client-User-Agent`  — User-Agent przeglądarki,
  *   - `X-Device-Fp`          — hash fingerprintu z nagłówka przeglądarki (auth-client >= 2.2),
  * oraz `device` (komponenty fingerprintu) z body żądania przeglądarki.
+ * Przy weryfikacji X-Api-Token ({@see forApiTokenIntrospection()}) zamiast fingerprintu idzie
+ * `X-Client-Path` — ścieżka endpointu konsumenta (monitoring użycia tokenów na auth serverze).
  * Brak bieżącego requestu (CLI) → brak nagłówków (zachowanie jak w 0.6).
  */
 final readonly class ClientContextProvider
 {
     public const HEADER_DEVICE_FP = 'X-Device-Fp';
+    public const HEADER_CLIENT_PATH = 'X-Client-Path';
+    private const MAX_PATH_LENGTH = 512;
 
     public function __construct(
         private RequestStack $requestStack,
@@ -47,6 +51,37 @@ final readonly class ClientContextProvider
         $fp = $this->deviceFpHeader();
         if (null !== $fp) {
             $headers[self::HEADER_DEVICE_FP] = $fp;
+        }
+
+        return $headers;
+    }
+
+    /**
+     * Headers for the X-Api-Token introspection: the machine client's IP and User-Agent
+     * plus the path it called (no device fingerprint — machine clients have none).
+     * Used by the auth server for token usage monitoring only, never for the decision.
+     *
+     * @return array<string, string>
+     */
+    public function forApiTokenIntrospection(): array
+    {
+        $request = $this->requestStack->getMainRequest();
+        if (!$request instanceof Request) {
+            return [];
+        }
+
+        $headers = [];
+        $ip = $request->getClientIp();
+        if (null !== $ip && '' !== $ip) {
+            $headers['X-Client-Ip'] = $ip;
+        }
+        $ua = $request->headers->get('User-Agent');
+        if (null !== $ua && '' !== $ua) {
+            $headers['X-Client-User-Agent'] = mb_substr($ua, 0, 512);
+        }
+        $path = $request->getPathInfo();
+        if ('' !== $path) {
+            $headers[self::HEADER_CLIENT_PATH] = mb_substr($path, 0, self::MAX_PATH_LENGTH);
         }
 
         return $headers;
