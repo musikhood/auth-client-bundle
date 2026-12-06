@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1]
+
+### Added
+
+- **Kontekst klienta przy weryfikacji X-Api-Token:** `introspectApiToken()` wysyła do auth servera
+  `X-Client-Ip`, `X-Client-User-Agent` i `X-Client-Path` (ścieżka endpointu konsumenta, max 512 znaków)
+  bieżącego requestu — `ClientContextProvider::forApiTokenIntrospection()`. Auth server używa ich
+  wyłącznie do monitoringu użycia tokenów (adresy IP, endpointy), nigdy do decyzji. Bez requestu
+  (CLI / worker) — jak dotąd, tylko token. `X-Device-Fp` nie jest wysyłany (klient maszynowy).
+  Wstecznie zgodne: starszy auth server ignoruje te nagłówki.
+
 ## [0.7.0]
 
 2FA (TOTP), wiązanie sesji z urządzeniem i kontekst klienta dla auth servera. Minor, wstecznie

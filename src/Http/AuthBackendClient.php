@@ -251,7 +251,8 @@ final readonly class AuthBackendClient
                 '/api/auth/backend/api-token/verify',
                 options: [
                     'auth_basic' => [$this->authClientId, $this->authClientSecret],
-                    'headers' => ['X-Api-Token' => $rawToken],
+                    // `+` keeps the token header: the client context can never override it.
+                    'headers' => ['X-Api-Token' => $rawToken] + ($this->clientContext?->forApiTokenIntrospection() ?? []),
                 ],
             );
         } catch (AuthBackendUnauthorizedException) {
