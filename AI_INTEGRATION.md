@@ -4,7 +4,7 @@ Kanoniczna instrukcja integracji panelu z centralnym auth serverem. Napisana dla
 decyzje, komendy i kryteria „gotowe”. Ludzka checklista: [INTEGRATION.md](INTEGRATION.md).
 Wersja frontowa (skrót + przepisy dla frontu): `node_modules/@musikhood-dev/auth-client/AI_INTEGRATION.md`.
 
-Wersje: bundle `musikhood/auth-client-bundle` **^0.8**, front `@musikhood-dev/auth-client` **^2.3.1**
+Wersje: bundle `musikhood/auth-client-bundle` **^0.8.2**, front `@musikhood-dev/auth-client` **^2.3.1**
 (React Router 7 albo Vue 3). Auth server ma panel administracyjny (panele, userzy, polityka 2FA, tokeny API).
 
 **Konkretne adresy i dane panelu Twojej organizacji:** dokument integracji w Work HUB
@@ -41,6 +41,8 @@ Brakuje czegoś z listy → zatrzymaj się i poproś operatora; nie zgaduj warto
 ## Drzewo decyzji
 
 ```
+Czy aplikacja może zainstalować bundle (Symfony 6.4 / 7, PHP ≥ 8.2)?
+└─ nie (inny język, starsze Symfony / PHP) → (d) port paczki: ten sam kontrakt, przepisany ręcznie
 Czy panel ma UI w przeglądarce?
 ├─ nie → (c) serwis maszynowy: X-Api-Token przez backend z bundlem
 └─ tak → Czy panel ma (albo ma mieć) własny backend Symfony?
@@ -137,6 +139,34 @@ tylko logowanie) się nie nada — wtedy panel dev używa produkcyjnego auth ser
   `AUTH_PANEL_ID`, role = role panelu z prefiksem `ROLE_`. **Omija 2FA.**
 - Bez UI nie potrzebujesz auth-client ani CORS. Wywołania auth servera bezpośrednio tokenem `mhpat_` — niezweryfikowane,
   zapytaj operatora.
+
+## (d) Port paczki (inny język, starsze Symfony / PHP)
+
+Aplikacja, która nie może użyć bundla, przepisuje go — **kontrakt z auth serverem musi zostać 1:1**. Kod bundla
+(`src/Http/AuthBackendClient.php`, `src/Http/ClientContextProvider.php`, `src/Security/*`) jest wzorcem; testy w `tests/`
+pokazują oczekiwane zachowanie.
+
+**Kontrakt (wszystko z HTTP Basic `client_id:client_secret` panelu na `/api/auth/backend/*`):**
+
+| Co | Endpoint auth servera | Nagłówki od portu |
+|---|---|---|
+| logowanie, 2FA, refresh, logout | `/api/auth/backend/login`, `…/login/mfa`, `…/session/mfa`, `…/mfa/enrollment/request`, `…/refresh`, `…/logout` | `X-Client-Ip`, `X-Client-User-Agent`, `X-Device-Fp` + `device` z body przeglądarki |
+| sesja usera (co `validation_cache_ttl`, domyślnie 30 s) | `/api/auth/backend/introspect` | jw. |
+| weryfikacja X-Api-Token (na żywo, bez cache) | `/api/auth/backend/api-token/verify` | `X-Api-Token`, `X-Client-Ip`, `X-Client-User-Agent`, `X-Client-Path` (od 0.7.1 / 0.8.2) |
+| JWKS (podpis JWT) | `/.well-known/jwks.json` | — |
+
+**Checklista portu:**
+- `X-Client-Ip` = publiczne IP klienta po zaufanych proxy (odpowiednik `trusted_proxies`); prywatne IP auth server
+  traktuje jak brak. `X-Client-Path` = ścieżka endpointu portu, który wywołał klient (max 512 znaków).
+  Bez bieżącego requestu (CLI, worker) — nie wysyłaj tych nagłówków.
+- Fail-closed: auth server niedostępny / 5xx = 401 dla klienta, nigdy „przepuść”.
+- Nie cache'uj wyniku weryfikacji X-Api-Token (unieważnienie ma działać od razu); 401 z auth servera = token nieważny.
+- Kody błędów i 429 z `Retry-After` przekazuj frontowi 1:1 (tabela „Kody błędów” wyżej) — w tym `panel_access_denied`
+  przy nieznanym originie i 429 przy blokadzie logowania.
+- Wiązanie sesji z urządzeniem: porównuj claim `fph` z `X-Device-Fp`; w trybie wymuszania brak nagłówka przy tokenie
+  z `fph` = 401 `device_mismatch_recheck`.
+- **Aktualizacje:** przy każdej wersji bundla przeczytaj `CHANGELOG.md` — wpisy mają linię **„Porty:”** z tym, co port
+  musi powtórzyć. Zapisz w dokumentacji portu, której wersji bundla odpowiada.
 
 ## Front: kroki (a) i (b)
 

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.3]
+
+### Docs
+
+- AI_INTEGRATION.md: wariant **(d) Port paczki** — kontrakt z auth serverem i checklista dla aplikacji bez bundla.
+  Od teraz wpisy w CHANGELOG mają linię „Porty:”, gdy zmiana dotyczy kontraktu.
+
 ## [0.8.2]
 
 ### Added
@@ -17,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wyłącznie do monitoringu użycia tokenów (adresy IP, endpointy), nigdy do decyzji. Bez requestu
   (CLI / worker) — jak dotąd, tylko token. `X-Device-Fp` nie jest wysyłany (klient maszynowy).
   Wstecznie zgodne: starszy auth server ignoruje te nagłówki.
+- **Porty:** przy `POST /api/auth/backend/api-token/verify` wysyłaj `X-Client-Ip`, `X-Client-User-Agent`
+  i `X-Client-Path` bieżącego requestu (bez requestu — nic). AI_INTEGRATION.md → (d) Port paczki.
 
 ## [0.8.1]
 
