@@ -14,7 +14,8 @@ use Musikhood\AuthClient\Jwt\JwtClaims;
  *
  *   1. {@see self::upsert()} — woła authenticator przy każdym
  *      uwierzytelnionym żądaniu. Tylko BOOTSTRAP — tworzy lokalną kopię
- *      przy pierwszym kontakcie z userem. Przy istniejącej kopii NIE
+ *      przy pierwszym kontakcie z userem, BEZ ról (role JWT należą do panelu
+ *      logowania, nie do tego). Przy istniejącej kopii NIE
  *      modyfikuje żadnych pól, bo claimy JWT mogą być stale (auth server
  *      nie podbija tokenVersion przy zmianach ról / displayName).
  *
@@ -47,14 +48,18 @@ final readonly class UserMirrorSyncer
             return $existing;
         }
 
-        // Pierwszy kontakt z tym userem w mikroserwisie — bootstrap z
-        // claimów JWT. Po pierwszym /me (max ~30s) syncFromMe nadpisze
-        // świeżymi danymi z auth servera, jeśli różnią się od JWT.
+        // Pierwszy kontakt z tym userem w mikroserwisie — bootstrap z claimów
+        // JWT, ale BEZ ról: JWT jest SSO dla wszystkich paneli, a jego
+        // panel_roles to role panelu, na którym user się ZALOGOWAŁ, nie tego.
+        // Role tego panelu ustawia wyłącznie syncFromMe() z /me (introspekcja
+        // AuthValidationListener w tym samym requeście). Gdy auth server nie
+        // odpowiada (fail-open listenera), user bez ról nie dostaje nic —
+        // nigdy cudzych ról (audyt S2, 2026-12). Tak samo robi port AFS.
         $user = $this->userRepository->createFromClaims(
             id: $claims->userId,
             email: $claims->email,
             displayName: $claims->displayName,
-            rolesForPanel: $claims->panelRoles,
+            rolesForPanel: [],
         );
         $this->userRepository->save($user);
         $this->userRepository->flush();

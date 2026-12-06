@@ -336,8 +336,10 @@ w dwóch momentach:
 
 1. **Pierwszy kontakt z userem (bootstrap)** — gdy authenticator widzi
    zalogowanego usera, którego jeszcze nie ma w lokalnej tabeli, paczka
-   tworzy kopię z claimów świeżego JWT (email, displayName,
-   role per-panel). To jednorazowe — przy każdym kolejnym requeście
+   tworzy kopię z claimów świeżego JWT (email, displayName) — **bez ról**
+   (od 0.8.4): JWT jest SSO dla wszystkich paneli, a jego `panel_roles` to role
+   panelu, na którym user się zalogował. Role tego panelu przychodzą z introspekcji
+   (krok 2, w tym samym requeście). To jednorazowe — przy każdym kolejnym requeście
    tego usera authenticator NIE rusza już lokalnej kopii.
 2. **Co ~30s na żądanie zalogowanego usera** — `AuthValidationListener`
    woła introspekcję na auth serverze (`POST /api/auth/backend/introspect`) i synchronizuje pełen payload
