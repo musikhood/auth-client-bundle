@@ -553,7 +553,7 @@ Panel z polityką 2FA `off` (domyślnie) i user bez 2FA = zachowanie bajt w bajt
 | `POST` | `/api/logout` (alias `/api/token/invalidate`) | Czyści ciasteczka, unieważnia refresh token w auth serverze. |
 | `POST` | `/api/token/refresh` | Generuje nową parę ciasteczek z refresh tokena. |
 | `GET` | `/api/v1/user/me` | Zwraca dane zalogowanego użytkownika (`id`, `email`, `displayName`, `roles`, `disabled`). Czyta z lokalnej kopii — nie wymaga round-tripa do auth servera. |
-| `POST` | `/api/login/mfa` | (0.7) Drugi krok logowania 2FA: `{mfa_token, code \| recovery_code, remember_device?, device?}` → ciasteczka jak `/api/login`. Publiczny. |
+| `POST` | `/api/login/mfa` | (0.7) Drugi krok logowania 2FA: `{mfa_token, code \| recovery_code, remember_device?, device?}` → ciasteczka jak `/api/login`; z `remember_device` także HttpOnly `trusted_device` (0.8.8, 30 dni — bez niego kolejne logowanie zawsze wymaga kodu). Publiczny. |
 | `POST` | `/api/session/mfa` | (0.7) Step-up sesji po 403 `mfa_step_up`: `{code \| recovery_code, remember_device?, device?}` + ciasteczko `refresh_token` → nowe ciasteczka. Publiczny (autoryzacja refresh tokenem). |
 | `POST` | `/api/mfa/enrollment/request` | (0.7) Link do konfiguracji 2FA dla zalogowanego usera: `{password}` (wymagane aktualne hasło) + ciasteczko `refresh_token` → `{enrollment_url}`; 401 `invalid_credentials`, 409 `mfa_already_enabled`, 429. Publiczny (refresh token + hasło). |
 | `POST` | `/api/auth-client/webhook/user-invalidated` | Webhook inwalidacji usera (0s revocation). Autoryzacja podpisem JWT auth servera (nie user auth — wymaga `PUBLIC_ACCESS` w `access_control`). Patrz „Webhook inwalidacji". |

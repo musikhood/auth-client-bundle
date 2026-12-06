@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.8]
+
+### Security
+
+- **„Zapamiętaj urządzenie” z tokenem urządzenia** (audyt W5, 2026-12). Auth server pomija 2FA tylko wtedy, gdy
+  przeglądarka okaże losowy token urządzenia (sam fingerprint dało się zgadnąć). Po `login/mfa` lub `session/mfa`
+  z `remember_device` auth server zwraca `device_token`; bundle zapisuje go w ciasteczku HttpOnly `trusted_device`
+  (30 dni, ta sama ścieżka/domena co BEARER; wylogowanie go nie usuwa) i wysyła jako `device_token` przy
+  `POST /api/auth/backend/login`. Bez nowego bundla logowanie działa, ale 2FA jest wymagane za każdym razem.
+  `TokenPair::$deviceToken` (opcjonalne).
+- **Porty:** po `/login/mfa` i `/session/mfa` zapisz `device_token` z odpowiedzi (jeśli jest) w ciasteczku HttpOnly
+  przeglądarki (30 dni); przy `/api/auth/backend/login` wyślij je w body jako `device_token`. Format: 43 znaki
+  `[A-Za-z0-9_-]`. Bez tego „zapamiętaj urządzenie” nie działa (zawsze kod 2FA) — nic poza tym się nie psuje.
+
 ## [0.8.7]
 
 ### Security

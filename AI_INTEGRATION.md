@@ -4,7 +4,7 @@ Kanoniczna instrukcja integracji panelu z centralnym auth serverem. Napisana dla
 decyzje, komendy i kryteria „gotowe”. Ludzka checklista: [INTEGRATION.md](INTEGRATION.md).
 Wersja frontowa (skrót + przepisy dla frontu): `node_modules/@musikhood-dev/auth-client/AI_INTEGRATION.md`.
 
-Wersje: bundle `musikhood/auth-client-bundle` **^0.8.7**, front `@musikhood-dev/auth-client` **^2.3.1**
+Wersje: bundle `musikhood/auth-client-bundle` **^0.8.8**, front `@musikhood-dev/auth-client` **^2.3.1**
 (React Router 7 albo Vue 3). Auth server ma panel administracyjny (panele, userzy, polityka 2FA, tokeny API).
 
 **Konkretne adresy i dane panelu Twojej organizacji:** dokument integracji w Work HUB
@@ -167,6 +167,8 @@ pokazują oczekiwane zachowanie.
 - Nie cache'uj wyniku weryfikacji X-Api-Token (unieważnienie ma działać od razu); 401 z auth servera = token nieważny.
 - Kody błędów i 429 z `Retry-After` przekazuj frontowi 1:1 (tabela „Kody błędów” wyżej) — w tym `panel_access_denied`
   przy nieznanym originie i 429 przy blokadzie logowania.
+- „Zapamiętaj urządzenie” (0.8.8): `device_token` z odpowiedzi `…/login/mfa` / `…/session/mfa` trzymaj w ciasteczku
+  HttpOnly przeglądarki (30 dni) i wysyłaj w body `…/login` jako `device_token`. Bez tego 2FA zawsze wymaga kodu.
 - Wiązanie sesji z urządzeniem: porównuj claim `fph` z `X-Device-Fp`; w trybie wymuszania brak nagłówka przy tokenie
   z `fph` = 401 `device_mismatch_recheck`.
 - CSRF (0.8.7): POST/PUT/PATCH/DELETE z ciasteczkiem sesji tylko z dozwolonego `Origin` (brak nagłówka = przepuść,
