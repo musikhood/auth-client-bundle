@@ -454,6 +454,7 @@ auth_client:
         secure: true
         http_only: true
         same_site: lax           # lax | strict | none — none tylko gdy front i API w różnych domenach (wymaga secure)
+        # od 0.8.6 także z env, np. '%env(AUTH_COOKIE_SAMESITE)%' (lax na prod, none na dev z frontem na localhost)
         # TTL ciasteczek nie jest konfigurowalne — paczka zna typowe wartości
         # auth servera (BEARER 15 min, refresh_token 30 dni). Jeśli auth server
         # ma inne TTL, podbumpuj wersję paczki.

@@ -22,7 +22,10 @@ final class TestKernel extends Kernel
 {
     use MicroKernelTrait;
 
-    public function __construct(private readonly string $projectDir, private readonly bool $withBundleConfig = true)
+    /**
+     * @param array<string, mixed> $extraBundleConfig merged into the auth_client config
+     */
+    public function __construct(private readonly string $projectDir, private readonly bool $withBundleConfig = true, private readonly array $extraBundleConfig = [])
     {
         parent::__construct('test', false);
     }
@@ -74,6 +77,6 @@ final class TestKernel extends Kernel
             'panel_id' => '0b5d8f6e-6a8f-4a5e-9a0c-1f2e3d4c5b6a',
             'client_id' => 'panel-backend',
             'client_secret' => 'secret',
-        ]);
+        ] + $this->extraBundleConfig);
     }
 }

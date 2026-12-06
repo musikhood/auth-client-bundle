@@ -69,8 +69,10 @@ final class Configuration implements ConfigurationInterface
                         ->end()
                         ->booleanNode('secure')->defaultTrue()->end()
                         ->booleanNode('http_only')->defaultTrue()->end()
-                        ->enumNode('same_site')
-                            ->values(['lax', 'strict', 'none'])
+                        // Scalar, not enum: accepts an env placeholder (e.g. lax on prod, none on a dev
+                        // cluster used by a front on localhost). lax | strict | none, validated by
+                        // AuthCookieFactory when the container builds it (also after env resolution).
+                        ->scalarNode('same_site')
                             // SameSite is evaluated per registrable domain ("site"), not per host:
                             // a front and an API on subdomains of the same domain
                             // (panel.example.com / panel-api.example.com, or localhost on different

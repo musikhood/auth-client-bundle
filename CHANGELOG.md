@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.6]
+
+### Changed
+
+- **`cookie.same_site` przyjmuje zmienną env** (audyt N10, 2026-12), np. `'%env(AUTH_COOKIE_SAMESITE)%'`: `lax` na prod,
+  `none` na klastrze dev, z którym pracuje front na localhost — jeden plik konfiguracji. Wartość jest sprawdzana przy
+  starcie (`lax` | `strict` | `none`, wielkość liter i spacje bez znaczenia); literówka = błąd zamiast ciasteczka bez SameSite.
+  Bez zmian dla istniejącej konfiguracji (domyślnie `lax`).
+
 ## [0.8.5]
 
 ### Security
