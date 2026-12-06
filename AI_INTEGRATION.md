@@ -4,7 +4,7 @@ Kanoniczna instrukcja integracji panelu z centralnym auth serverem. Napisana dla
 decyzje, komendy i kryteria „gotowe”. Ludzka checklista: [INTEGRATION.md](INTEGRATION.md).
 Wersja frontowa (skrót + przepisy dla frontu): `node_modules/@musikhood-dev/auth-client/AI_INTEGRATION.md`.
 
-Wersje: bundle `musikhood/auth-client-bundle` **^0.8.2**, front `@musikhood-dev/auth-client` **^2.3.1**
+Wersje: bundle `musikhood/auth-client-bundle` **^0.8.7**, front `@musikhood-dev/auth-client` **^2.3.1**
 (React Router 7 albo Vue 3). Auth server ma panel administracyjny (panele, userzy, polityka 2FA, tokeny API).
 
 **Konkretne adresy i dane panelu Twojej organizacji:** dokument integracji w Work HUB
@@ -102,6 +102,9 @@ Który panel organizacji jest w którym wariancie i na jakiej wersji — dokumen
 | 403 | `mfa_step_up` | dialog „Potwierdź tożsamość” — sesja żyje, bez redirectu na login |
 | 403 | `panel_access_denied` | brak dostępu do TEGO panelu (stan terminalny, sesja żyje) |
 | 403 | `account_disabled` | konto wyłączone |
+| 403 | `origin_not_allowed` | zmiana (POST/PUT/PATCH/DELETE) z niedozwolonego Origin — CSRF (0.8.7); dodaj origin frontu do `CORS_ALLOW_ORIGIN` |
+| 403 | `panel_origin_required` | (resource server z JWT) żądanie z JWT bez Origin rozpoznanego panelu — wyślij Origin swojego panelu |
+| 503 | `auth_unavailable` (+ `Retry-After`) | auth server niedostępny — sesja żyje, ponów później (0.8.5) |
 | 409 | `mfa_already_enabled` | 2FA już włączone |
 | 429 | `too_many_attempts` (+ nagłówek `Retry-After`) | „spróbuj za N s” |
 | 401 | `device_mismatch` (refresh) | sesja unieważniona — jak wygaśnięcie |
@@ -166,8 +169,27 @@ pokazują oczekiwane zachowanie.
   przy nieznanym originie i 429 przy blokadzie logowania.
 - Wiązanie sesji z urządzeniem: porównuj claim `fph` z `X-Device-Fp`; w trybie wymuszania brak nagłówka przy tokenie
   z `fph` = 401 `device_mismatch_recheck`.
+- CSRF (0.8.7): POST/PUT/PATCH/DELETE z ciasteczkiem sesji tylko z dozwolonego `Origin` (brak nagłówka = przepuść,
+  `null` / obcy = 403 `origin_not_allowed`); żądania z `X-Api-Token` pomijaj.
 - **Aktualizacje:** przy każdej wersji bundla przeczytaj `CHANGELOG.md` — wpisy mają linię **„Porty:”** z tym, co port
   musi powtórzyć. Zapisz w dokumentacji portu, której wersji bundla odpowiada.
+
+## Aktualizacja bundla albo portu — procedura dla agenta
+
+Gdy operator aktualizuje bundle w panelu albo prosi o „dogonienie” portu (AFS, Vitkac, inny język):
+
+1. **Ustal wersję wyjściową:** `composer.lock` (bundle) albo zapis w dokumentacji portu („odpowiada bundlowi X.Y.Z”).
+   Brak zapisu — zapytaj operatora; w ostateczności porównaj port z checklistą wyżej punkt po punkcie.
+2. **Przeczytaj `CHANGELOG.md` od wersji wyjściowej do docelowej** i powiedz operatorowi krótko, co się zmieniło
+   (jedno zdanie na wersję, z numerem audytu jeśli jest).
+3. **Sprawdź każdą linię „Porty:” / „Uwaga przy aktualizacji:” w kodzie konsumenta** — nie zakładaj, że jest zrobione.
+   Wynik w tabeli: wersja | wymaganie | stan (jest / brak / częściowo) | plik.
+4. **Bundle:** sprawdź konfigurację konsumenta pod nowe opcje (np. `CORS_ALLOW_ORIGIN` dla 0.8.7, `same_site` z env
+   dla 0.8.6), uruchom `bin/console auth-client:doctor` i testy.
+5. **Port:** uzupełnij brakujące punkty wzorując się na kodzie bundla (`src/`) i jego testach (`tests/`), dopisz testy,
+   zaktualizuj zapis „odpowiada bundlowi X.Y.Z”.
+6. Raport dla operatora: co było brakujące, co zrobione, co wymaga zmian po stronie innych zespołów (np. auth servera)
+   albo konfiguracji wdrożenia (env, CORS). Bez commitów i deployu bez zgody operatora.
 
 ## Front: kroki (a) i (b)
 

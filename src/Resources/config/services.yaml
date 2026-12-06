@@ -23,6 +23,8 @@ services:
             $circuitBreakerOpenSeconds: '%auth_client.circuit_breaker.open_seconds%'
             $apiTokenHeader: '%auth_client.api_token.header%'
             $deviceBindingMode: '%auth_client.device_binding.mode%'
+            $originCheckEnabled: '%auth_client.origin_check.enabled%'
+            $allowedOriginPattern: '%auth_client.origin_check.allowed_origin_pattern%'
 
     Musikhood\AuthClient\:
         resource: '../../*'

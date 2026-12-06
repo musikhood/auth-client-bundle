@@ -47,6 +47,8 @@ final class AuthClientExtension extends Extension
         $container->setParameter('auth_client.circuit_breaker.failure_threshold', $config['circuit_breaker']['failure_threshold']);
         $container->setParameter('auth_client.circuit_breaker.open_seconds', $config['circuit_breaker']['open_seconds']);
 
+        $container->setParameter('auth_client.origin_check.enabled', $config['origin_check']['enabled']);
+        $container->setParameter('auth_client.origin_check.allowed_origin_pattern', $config['origin_check']['allowed_origin_pattern']);
         $container->setParameter('auth_client.http.timeout', $config['http']['timeout']);
         $container->setParameter('auth_client.http.max_duration', $config['http']['max_duration']);
 

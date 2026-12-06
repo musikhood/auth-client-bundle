@@ -465,6 +465,10 @@ auth_client:
         failure_threshold: 3     # ile kolejnych błędów introspekcji otwiera breaker
         open_seconds: 60         # ile sekund breaker jest otwarty
 
+    origin_check:                # CSRF (od 0.8.7): zmiany z ciasteczkiem sesji tylko z dozwolonego Origin
+        enabled: true
+        allowed_origin_pattern: '%env(default::CORS_ALLOW_ORIGIN)%'  # regex jak nelmio; pusty = tylko ten sam origin
+
     http:
         timeout: 5.0
         max_duration: 10.0
@@ -479,6 +483,9 @@ auth_client:
 się po „site”, nie po hoście): `panel.example.com` + `panel-api.example.com`, `localhost` na różnych portach.
 `none` ustaw tylko, gdy front i API są w **różnych domenach** (np. `panel.example.com` ↔ `api.example.org`) —
 wymaga `secure: true` (HTTPS) i osłabia ochronę przed CSRF.
+
+**Aktualizujesz bundle albo port?** Najpierw `CHANGELOG.md` od swojej wersji (linie „Porty:” i „Uwaga przy
+aktualizacji:”). Agent AI ma gotową procedurę w [AI_INTEGRATION.md](AI_INTEGRATION.md#aktualizacja-bundla-albo-portu--procedura-dla-agenta).
 
 ## API token (autoryzacja maszynowa)
 
