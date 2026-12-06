@@ -34,6 +34,8 @@ final readonly class AuthCookieFactory
     /** Czas życia ciasteczka refresh_token (sekundy). Spójne z REFRESH_TOKEN_TTL na auth serverze. */
     private const REFRESH_COOKIE_LIFETIME_SECONDS = 2592000;
 
+    public const SAME_SITE_VALUES = ['lax', 'strict', 'none'];
+
     private ?string $cookieDomain;
 
     public function __construct(
@@ -45,6 +47,10 @@ final readonly class AuthCookieFactory
         private bool $cookieHttpOnly,
         private string $cookieSameSite,
     ) {
+        // same_site may come from env (0.8.6) — fail at boot instead of silently sending no SameSite.
+        if (!in_array(strtolower(trim($cookieSameSite)), self::SAME_SITE_VALUES, true)) {
+            throw new \InvalidArgumentException(sprintf('auth_client.cookie.same_site must be one of %s, got "%s".', implode(', ', self::SAME_SITE_VALUES), $cookieSameSite));
+        }
         // An unset optional env (`%env(default::AUTH_COOKIE_DOMAIN)%`) resolves to
         // null or ''. Both mean a host-only cookie (no Domain attribute).
         $this->cookieDomain = null === $cookieDomain || '' === trim($cookieDomain) ? null : trim($cookieDomain);
@@ -62,7 +68,7 @@ final readonly class AuthCookieFactory
 
     public function sameSite(): string
     {
-        return strtolower($this->cookieSameSite);
+        return strtolower(trim($this->cookieSameSite));
     }
 
     public function applyTokens(Response $response, TokenPair $tokens): void
@@ -131,7 +137,7 @@ final readonly class AuthCookieFactory
     /** @return 'lax'|'strict'|'none'|null */
     private function normalizeSameSite(): ?string
     {
-        return match (strtolower($this->cookieSameSite)) {
+        return match (strtolower(trim($this->cookieSameSite))) {
             'lax' => Cookie::SAMESITE_LAX,
             'strict' => Cookie::SAMESITE_STRICT,
             'none' => Cookie::SAMESITE_NONE,

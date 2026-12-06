@@ -67,6 +67,24 @@ final class ZeroConfigKernelTest extends InstallTestCase
         self::assertNull($cookies->cookieDomain(), 'AUTH_COOKIE_DOMAIN unset → host-only');
     }
 
+    public function testSameSiteCanComeFromEnv(): void
+    {
+        // 0.8.6: lax on prod, none on a dev cluster used by a front on localhost — one config file.
+        $_SERVER['AUTH_COOKIE_SAMESITE'] = 'none';
+        try {
+            $this->kernel = new TestKernel($this->projectDir, extraBundleConfig: ['cookie' => ['same_site' => '%env(AUTH_COOKIE_SAMESITE)%']]);
+            $this->kernel->boot();
+            $container = $this->kernel->getContainer()->get('test.service_container');
+            \assert($container instanceof \Symfony\Component\DependencyInjection\ContainerInterface);
+            $cookies = $container->get(AuthCookieFactory::class);
+            \assert($cookies instanceof AuthCookieFactory);
+
+            self::assertSame('none', $cookies->sameSite());
+        } finally {
+            unset($_SERVER['AUTH_COOKIE_SAMESITE']);
+        }
+    }
+
     public function testWithoutAnyBundleConfigEverythingComesFromEnv(): void
     {
         $_SERVER['AUTH_PANEL_ID'] = '0b5d8f6e-6a8f-4a5e-9a0c-1f2e3d4c5b6a';
