@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.5]
+
+### Security
+
+- **Fail-closed przy awarii auth servera** (audyt S2, 2026-12). Gdy introspekcja kończy się timeoutem, błędem
+  transportu albo 5xx (także przy otwartym circuit breakerze), `AuthValidationListener` odpowiada
+  **503 `auth_unavailable`** z `Retry-After` zamiast wpuszczać usera na ostatnich znanych rolach. 503, nie 401:
+  front nie odświeża tokenu i nie kasuje sesji — po powrocie auth servera wszystko działa dalej. Nadal wpuszczany
+  jest user sprawdzony w ciągu `validation_cache_ttl` (domyślnie 30 s).
+- **Porty:** auth server niedostępny / 5xx przy walidacji sesji → 503 `{error, code: "auth_unavailable"}`
+  z `Retry-After`, nigdy „przepuść” ani 401.
+
 ## [0.8.4]
 
 ### Security

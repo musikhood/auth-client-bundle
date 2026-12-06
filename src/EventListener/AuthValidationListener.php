@@ -20,6 +20,8 @@ use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\UuidInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
@@ -47,9 +49,13 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *      (podmiana kontrolera, niezależnie od ExceptionListenera konsumenta).
  *      Front (auth-client >= 2.2) pokazuje step-up / przekierowuje na konfigurację.
  *      Wyniku NIE cache'ujemy — po step-upie następny request przechodzi.
- *   4. Timeout/5xx/transport: fail OPEN + log (NIE wylogowujemy przy awarii
- *      mastera). Po N błędach z rzędu otwieramy circuit breaker na
- *      `cb_open_seconds` i nie wołamy introspekcji wcale. Udane wywołanie resetuje.
+ *   4. Timeout/5xx/transport: fail CLOSED (audyt S2, 2026-12) — 503 `auth_unavailable`
+ *      z Retry-After. Bez sprawdzenia w auth serverze nie wpuszczamy na ostatnich znanych
+ *      rolach. 503, nie 401: front nie odświeża i nie kasuje sesji — po powrocie auth
+ *      servera wszystko działa dalej. Wpuszczony jest tylko user sprawdzony w ciągu
+ *      `validationCacheTtl` (domyślnie 30 s). Po N błędach z rzędu otwieramy circuit
+ *      breaker na `cb_open_seconds` (503 od razu, bez wołania auth servera). Udane
+ *      wywołanie resetuje.
  *
  * Klucze cache i breakera żyją w `cache.app` (PSR-6). Ewentualne wyrzucenie
  * z cache jest nieszkodliwe, oba klucze są krótkotrwałe.
@@ -97,7 +103,8 @@ final readonly class AuthValidationListener
         }
 
         if ($this->isCircuitOpen()) {
-            $this->logger->info('AuthValidation: circuit breaker otwarty, pomijam introspekcję');
+            $this->logger->info('AuthValidation: circuit breaker otwarty, 503 bez introspekcji');
+            $event->setController(fn () => $this->unavailable());
 
             return;
         }
@@ -127,9 +134,10 @@ final readonly class AuthValidationListener
             // ciasteczka są czyszczone i sesja kończona.
             throw new UnauthorizedHttpException('Bearer', 'Token nie jest już ważny na serwerze uwierzytelniania.');
         } catch (AuthBackendException $e) {
-            // Błąd transportu lub 5xx. Fail OPEN, doliczamy do licznika breakera —
-            // NIE wylogowujemy przy awarii mastera.
+            // Błąd transportu lub 5xx. Fail CLOSED (503), doliczamy do licznika breakera —
+            // NIE wylogowujemy przy awarii mastera (503, nie 401).
             $this->recordFailure($e->getMessage());
+            $event->setController(fn () => $this->unavailable());
 
             return;
         }
@@ -207,6 +215,18 @@ final readonly class AuthValidationListener
                 'consecutive_failures' => $count,
             ]);
         }
+    }
+
+    private function unavailable(): JsonResponse
+    {
+        $response = AuthErrorResponse::create(
+            'Usługa uwierzytelniania jest chwilowo niedostępna. Spróbuj ponownie za chwilę.',
+            AuthErrorResponse::CODE_AUTH_UNAVAILABLE,
+            Response::HTTP_SERVICE_UNAVAILABLE,
+        );
+        $response->headers->set('Retry-After', (string) max(1, min(60, $this->circuitBreakerOpenSeconds)));
+
+        return $response;
     }
 
     private function resetFailures(): void

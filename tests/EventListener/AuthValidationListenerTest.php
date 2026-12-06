@@ -18,6 +18,7 @@ use Ramsey\Uuid\UuidInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -27,8 +28,8 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 /**
  * Make-or-break Fazy 2: introspekcja per-request mapuje 403 (brak dostępu do
  * panelu) na AccessDeniedHttpException (→ 403 do frontu, bez czyszczenia/refresh),
- * 401 (sesja martwa) na UnauthorizedHttpException, a 5xx/transport fail-OPEN
- * (NIE wylogowuje przy awarii mastera).
+ * 401 (sesja martwa) na UnauthorizedHttpException, a 5xx/transport fail-CLOSED
+ * 503 `auth_unavailable` (audyt S2 — bez wylogowania, ale bez wpuszczania na starych rolach).
  */
 final class AuthValidationListenerTest extends TestCase
 {
@@ -51,20 +52,41 @@ final class AuthValidationListenerTest extends TestCase
         ($event)();
     }
 
-    public function testServerErrorFailsOpen(): void
+    public function testServerErrorFailsClosedWith503(): void
     {
-        // 5xx = awaria mastera → fail OPEN: brak wyjątku, request przechodzi.
-        $run = $this->dispatch(new MockResponse('', ['http_code' => 503]));
-        ($run)();
-        self::assertTrue(true);
+        // 5xx = awaria mastera → 503 auth_unavailable (nie 401: front nie kasuje sesji).
+        [$run, $event] = $this->dispatchWithEvent(new MockResponse('', ['http_code' => 503]));
+        $run();
+        $this->assertUnavailable($event);
     }
 
-    public function testTransportErrorFailsOpen(): void
+    public function testTransportErrorFailsClosedWith503(): void
     {
-        // Timeout/transport → fail OPEN.
-        $run = $this->dispatch(new MockResponse('', ['error' => 'Connection timed out']));
-        ($run)();
-        self::assertTrue(true);
+        [$run, $event] = $this->dispatchWithEvent(new MockResponse('', ['error' => 'Connection timed out']));
+        $run();
+        $this->assertUnavailable($event);
+    }
+
+    public function testOpenCircuitAnswers503WithoutCallingAuthServer(): void
+    {
+        $cache = new ArrayAdapter();
+        $open = $cache->getItem('auth_client_cb_open_until');
+        $open->set(time() + 60);
+        $cache->save($open);
+
+        // Brak odpowiedzi w MockHttpClient — wywołanie introspekcji wywaliłoby test.
+        [$run, $event] = $this->dispatchWithEvent(null, cache: $cache);
+        $run();
+        $this->assertUnavailable($event);
+    }
+
+    private function assertUnavailable(ControllerEvent $event): void
+    {
+        $response = ($event->getController())();
+        self::assertInstanceOf(JsonResponse::class, $response);
+        self::assertSame(503, $response->getStatusCode());
+        self::assertSame('auth_unavailable', json_decode((string) $response->getContent(), true)['code'] ?? null);
+        self::assertNotNull($response->headers->get('Retry-After'));
     }
 
     public function testSuccessfulIntrospectionDoesNotThrowAndSyncs(): void
@@ -137,7 +159,7 @@ final class AuthValidationListenerTest extends TestCase
     /**
      * @return array{0: callable, 1: ControllerEvent}
      */
-    private function dispatchWithEvent(?MockResponse $introspectResponse, ?UuidInterface $userId = null, string $path = '/api/products'): array
+    private function dispatchWithEvent(?MockResponse $introspectResponse, ?UuidInterface $userId = null, string $path = '/api/products', ?ArrayAdapter $cache = null): array
     {
         $userId ??= Uuid::uuid4();
 
@@ -159,7 +181,7 @@ final class AuthValidationListenerTest extends TestCase
         $listener = new AuthValidationListener(
             $backendClient,
             $syncer,
-            new ArrayAdapter(), // pusty cache → zawsze odpala introspekcję
+            $cache ?? new ArrayAdapter(), // pusty cache → zawsze odpala introspekcję
             new NullLogger(),
             30,   // validationCacheTtl
             5,    // circuitBreakerFailureThreshold

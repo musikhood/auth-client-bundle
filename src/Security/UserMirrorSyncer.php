@@ -53,7 +53,7 @@ final readonly class UserMirrorSyncer
         // panel_roles to role panelu, na którym user się ZALOGOWAŁ, nie tego.
         // Role tego panelu ustawia wyłącznie syncFromMe() z /me (introspekcja
         // AuthValidationListener w tym samym requeście). Gdy auth server nie
-        // odpowiada (fail-open listenera), user bez ról nie dostaje nic —
+        // odpowiada, listener i tak odpowiada 503 (fail-closed od 0.8.5), a user bez ról nie dostaje nic —
         // nigdy cudzych ról (audyt S2, 2026-12). Tak samo robi port AFS.
         $user = $this->userRepository->createFromClaims(
             id: $claims->userId,
