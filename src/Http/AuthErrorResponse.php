@@ -24,6 +24,7 @@ final class AuthErrorResponse
     public const CODE_MFA_STEP_UP = 'mfa_step_up';
     public const CODE_DEVICE_MISMATCH = 'device_mismatch';
     public const CODE_DEVICE_MISMATCH_RECHECK = 'device_mismatch_recheck';
+    public const CODE_AUTH_UNAVAILABLE = 'auth_unavailable';
 
     /**
      * @param array<string, mixed> $extra

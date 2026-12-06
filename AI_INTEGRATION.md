@@ -159,7 +159,8 @@ pokazują oczekiwane zachowanie.
 - `X-Client-Ip` = publiczne IP klienta po zaufanych proxy (odpowiednik `trusted_proxies`); prywatne IP auth server
   traktuje jak brak. `X-Client-Path` = ścieżka endpointu portu, który wywołał klient (max 512 znaków).
   Bez bieżącego requestu (CLI, worker) — nie wysyłaj tych nagłówków.
-- Fail-closed: auth server niedostępny / 5xx = 401 dla klienta, nigdy „przepuść”.
+- Fail-closed: auth server niedostępny / 5xx = 503 `auth_unavailable` z `Retry-After` (0.8.5; nie 401 — front
+  nie kasuje sesji), nigdy „przepuść”.
 - Nie cache'uj wyniku weryfikacji X-Api-Token (unieważnienie ma działać od razu); 401 z auth servera = token nieważny.
 - Kody błędów i 429 z `Retry-After` przekazuj frontowi 1:1 (tabela „Kody błędów” wyżej) — w tym `panel_access_denied`
   przy nieznanym originie i 429 przy blokadzie logowania.

@@ -220,7 +220,7 @@ final readonly class AuthBackendClient
      *   - 403            → {@see AuthBackendForbiddenException} (sesja żyje, brak
      *                      dostępu do panelu — wołający mapuje na 403 do frontu,
      *                      BEZ czyszczenia cookies / refreshu),
-     *   - 5xx/transport  → {@see AuthBackendException} (fail-open u wołającego).
+     *   - 5xx/transport  → {@see AuthBackendException} (listener: fail-closed 503 od 0.8.5).
      */
     public function introspectJwt(string $accessToken): UserData
     {
