@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.7]
+
+### Security
+
+- **Ochrona CSRF po Origin** (audyt M6, 2026-12). Nowy `OriginCheckListener`: POST/PUT/PATCH/DELETE z ciasteczkiem
+  sesji (`BEARER` / `refresh_token`) przechodzi tylko z originu backendu albo pasującego do
+  `origin_check.allowed_origin_pattern` (domyślnie env `CORS_ALLOW_ORIGIN`, ten sam regex co nelmio). W przeciwnym
+  razie **403 `origin_not_allowed`**. Ciasteczka sesji żyją na całej domenie z SameSite=Lax, więc bez tego skrypt
+  z dowolnej innej subdomeny mógł wysłać zmianę z ciasteczkami usera. Bez zmian: żądania bez Origin (serwery),
+  z `X-Api-Token`, GET, webhooki. Wyłączenie: `origin_check.enabled: false`.
+- **Uwaga przy aktualizacji:** front panelu musi być w `CORS_ALLOW_ORIGIN` (instalator bundla już to ustawia). Jeśli
+  konsument nie ma tej zmiennej, dozwolony jest tylko ten sam origin co backend.
+- **Porty:** przy POST/PUT/PATCH/DELETE z ciasteczkiem sesji sprawdzaj `Origin` (brak = przepuść, `null` albo spoza
+  listy dozwolonych = 403 `{error, code: "origin_not_allowed"}`); pomijaj żądania z `X-Api-Token`.
+- **Kontekst resource servera (nie paczka):** od 2026-12 główne API odrzuca żądania z JWT bez rozpoznanego panelu w `Origin`
+  (403 `panel_origin_required`, audyt H2). Serwer / skrypt wołający to API z JWT musi wysłać Origin swojego panelu;
+  klienci maszynowi używają `X-Api-Token`.
+
 ## [0.8.6]
 
 ### Changed
