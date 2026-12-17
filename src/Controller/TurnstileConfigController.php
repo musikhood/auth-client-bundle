@@ -6,11 +6,9 @@ namespace Musikhood\AuthClient\Controller;
 
 use Musikhood\AuthClient\Exception\AuthBackendException;
 use Musikhood\AuthClient\Http\AuthBackendClient;
-use Musikhood\AuthClient\Http\AuthErrorResponse;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -19,7 +17,10 @@ use Symfony\Component\Routing\Attribute\Route;
  * HTTP Basic panelu; auth-client renderuje widget, gdy `enabled`, i wysyła jego token jako
  * `turnstile_token` w POST /api/login.
  *
- * Auth server nieosiągalny = 503 `auth_unavailable` (logowanie i tak by nie przeszło).
+ * Fail-open TYLKO dla tego odczytu (0.8.10): błąd auth servera / proxy (np. ścieżka jeszcze nie
+ * dopuszczona w WAF) = `{enabled: false}` — strona logowania działa bez widgetu. Zabezpieczenie jest
+ * po stronie auth servera: gdy Turnstile panelu jest włączony, login bez tokenu dostaje 403
+ * `turnstile_failed`, więc brak widgetu nigdy nie otwiera logowania.
  */
 class TurnstileConfigController extends AbstractController
 {
@@ -34,9 +35,8 @@ class TurnstileConfigController extends AbstractController
         try {
             $config = $this->authBackendClient->turnstileConfig();
         } catch (AuthBackendException $e) {
-            $this->logger->error('AuthBackend turnstile config failed', ['error' => $e->getMessage()]);
-
-            return AuthErrorResponse::create('Usługa uwierzytelniania niedostępna.', AuthErrorResponse::CODE_AUTH_UNAVAILABLE, Response::HTTP_SERVICE_UNAVAILABLE);
+            $this->logger->warning('AuthBackend turnstile config unavailable — login page without the widget', ['error' => $e->getMessage()]);
+            $config = ['enabled' => false];
         }
 
         $response = new JsonResponse($config);
