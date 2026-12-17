@@ -17,6 +17,7 @@ use Musikhood\AuthClient\Exception\AuthBackendMfaRequiredException;
 use Musikhood\AuthClient\Exception\AuthBackendMfaStepUpException;
 use Musikhood\AuthClient\Exception\AuthBackendMfaTokenExpiredException;
 use Musikhood\AuthClient\Exception\AuthBackendTooManyAttemptsException;
+use Musikhood\AuthClient\Exception\AuthBackendTurnstileException;
 use Musikhood\AuthClient\Exception\AuthBackendUnauthorizedException;
 use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
@@ -57,24 +58,58 @@ final readonly class AuthBackendClient
     ) {}
 
     /**
-     * @param array<string, mixed>|null $device komponenty fingerprintu z przeglądarki (auth-client >= 2.2)
+     * @param array<string, mixed>|null $device         komponenty fingerprintu z przeglądarki (auth-client >= 2.2)
+     * @param string|null               $turnstileToken token widgetu Cloudflare Turnstile z formularza logowania (0.8.9)
      *
      * @throws AuthBackendMfaRequiredException           401 mfa_required (mfaToken)
      * @throws AuthBackendMfaEnrollmentRequiredException 403 mfa_enrollment_required (enrollmentUrl)
+     * @throws AuthBackendTurnstileException             403 turnstile_failed / 503 turnstile_unavailable
      * @throws AuthBackendTooManyAttemptsException       429
      * @throws AuthBackendException                      inne 401/403/5xx/transport
      */
-    public function login(string $email, string $password, ?array $device = null): TokenPair
+    public function login(string $email, string $password, ?array $device = null, #[\SensitiveParameter] ?string $turnstileToken = null): TokenPair
     {
         $payload = $this->request(
             'POST',
             '/api/auth/backend/login',
             // device_token: „zapamiętane urządzenie” (ciasteczko trusted_device) — bez niego
-            // auth_core zawsze pyta o kod 2FA (audyt W5).
-            options: $this->backendOptions(['email' => $email, 'password' => $password, 'device_token' => $this->clientContext?->trustedDeviceToken()], $device),
+            // auth server zawsze pyta o kod 2FA (audyt W5). turnstile_token: weryfikuje go tylko auth server.
+            options: $this->backendOptions([
+                'email' => $email,
+                'password' => $password,
+                'device_token' => $this->clientContext?->trustedDeviceToken(),
+                'turnstile_token' => null !== $turnstileToken && '' !== $turnstileToken ? $turnstileToken : null,
+            ], $device),
         );
 
         return $this->buildTokenPair($payload);
+    }
+
+    /**
+     * Ustawienia widgetu Cloudflare Turnstile panelu (GET /api/auth/backend/login/turnstile, HTTP Basic).
+     * Same wartości publiczne. Auth server bez tego endpointu (404) = Turnstile wyłączony.
+     *
+     * @return array{enabled: bool, siteKey?: string, action?: string}
+     *
+     * @throws AuthBackendException transport / 5xx / zły JSON
+     */
+    public function turnstileConfig(): array
+    {
+        try {
+            $payload = $this->request('GET', '/api/auth/backend/login/turnstile', options: [
+                'auth_basic' => [$this->authClientId, $this->authClientSecret],
+            ]);
+        } catch (AuthBackendNotFoundSignal) {
+            return ['enabled' => false];
+        }
+
+        $siteKey = $payload['siteKey'] ?? null;
+        $action = $payload['action'] ?? null;
+        if (true !== ($payload['enabled'] ?? null) || !is_string($siteKey) || '' === $siteKey) {
+            return ['enabled' => false];
+        }
+
+        return ['enabled' => true, 'siteKey' => $siteKey, 'action' => is_string($action) && '' !== $action ? $action : 'login'];
     }
 
     /**
@@ -330,11 +365,29 @@ final readonly class AuthBackendClient
             if ('mfa_step_up' === $code) {
                 throw new AuthBackendMfaStepUpException($reason);
             }
+            if ('turnstile_failed' === $code) {
+                throw new AuthBackendTurnstileException($reason);
+            }
             throw new AuthBackendForbiddenException($reason);
         }
 
         if (409 === $status && 'mfa_already_enabled' === ($this->decodeErrorBody($response)['code'] ?? null)) {
             throw new AuthBackendMfaAlreadyEnabledException('Weryfikacja dwuetapowa jest już włączona.');
+        }
+
+        if (503 === $status) {
+            $body = $this->decodeErrorBody($response);
+            if ('turnstile_unavailable' === ($body['code'] ?? null)) {
+                throw new AuthBackendTurnstileException(
+                    is_string($body['error'] ?? null) && '' !== $body['error'] ? $body['error'] : 'Weryfikacja Turnstile jest chwilowo niedostępna.',
+                    true,
+                );
+            }
+        }
+
+        if (404 === $status && 'GET' === $method && '/api/auth/backend/login/turnstile' === $path) {
+            // Starszy auth server bez Turnstile.
+            throw new AuthBackendNotFoundSignal();
         }
 
         if (429 === $status) {

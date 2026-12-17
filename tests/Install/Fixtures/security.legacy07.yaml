@@ -17,7 +17,7 @@ security:
             # refresh_token cookie verified by the auth server (session/mfa,
             # mfa/enrollment/request) or the mfa_token (login/mfa) — the JWT gate
             # would answer 403 mfa_step_up on the step-up itself.
-            pattern: ^/api/(login(/mfa)?|logout|token/(refresh|invalidate)|session/mfa|mfa/enrollment/request)$
+            pattern: ^/api/(login(/mfa|/turnstile)?|logout|token/(refresh|invalidate)|session/mfa|mfa/enrollment/request)$
             stateless: true
             security: false
 
@@ -57,7 +57,7 @@ security:
 
     access_control:
         # Same list as the `login` firewall (anchored) + API docs.
-        - { path: ^/api/((login(/mfa)?|logout|token/(refresh|invalidate)|session/mfa|mfa/enrollment/request)$|doc), roles: PUBLIC_ACCESS }
+        - { path: ^/api/((login(/mfa|/turnstile)?|logout|token/(refresh|invalidate)|session/mfa|mfa/enrollment/request)$|doc), roles: PUBLIC_ACCESS }
         # Webhook inwalidacji usera od auth servera (0s revocation). Endpoint ma
         # własną walidację kryptograficzną przez WebhookJwtValidator w controllerze
         # paczki (podpisany JWT mastera, aud=panel_id panelu) — model jak weryfikacja

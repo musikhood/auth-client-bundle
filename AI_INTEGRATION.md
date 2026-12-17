@@ -70,7 +70,7 @@ Który panel organizacji jest w którym wariancie i na jakiej wersji — dokumen
 - **Env:** `AUTH_BASE_URL`, `AUTH_PANEL_ID`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET` (wymagane; od 0.8.1 bez wbudowanego
   adresu auth servera),
   `AUTH_COOKIE_DOMAIN` (puste = host-only), `SYMFONY_TRUSTED_PROXIES=private_ranges`, `CORS_ALLOW_ORIGIN` (Nelmio).
-- **Trasy publiczne** (`Routing\PublicRoutes`): `POST /api/login`, `/api/login/mfa`, `/api/session/mfa`,
+- **Trasy publiczne** (`Routing\PublicRoutes`): `POST /api/login`, `/api/login/mfa`, `GET /api/login/turnstile`, `/api/session/mfa`,
   `/api/mfa/enrollment/request`, `/api/token/refresh`, `/api/logout`, `/api/token/invalidate`,
   `/api/auth-client/webhook/user-invalidated`. Chroniona: `GET /api/v1/user/me`.
 - **Uwierzytelnianie:** `JwtCookieAuthenticator` (ciasteczka `BEARER` 15 min + `refresh_token` 30 dni, HttpOnly,
@@ -153,7 +153,7 @@ pokazują oczekiwane zachowanie.
 
 | Co | Endpoint auth servera | Nagłówki od portu |
 |---|---|---|
-| logowanie, 2FA, refresh, logout | `/api/auth/backend/login`, `…/login/mfa`, `…/session/mfa`, `…/mfa/enrollment/request`, `…/refresh`, `…/logout` | `X-Client-Ip`, `X-Client-User-Agent`, `X-Device-Fp` + `device` z body przeglądarki |
+| logowanie, 2FA, refresh, logout | `/api/auth/backend/login` (+ `turnstile_token`), `GET …/login/turnstile`, `…/login/mfa`, `…/session/mfa`, `…/mfa/enrollment/request`, `…/refresh`, `…/logout` | `X-Client-Ip`, `X-Client-User-Agent`, `X-Device-Fp` + `device` z body przeglądarki |
 | sesja usera (co `validation_cache_ttl`, domyślnie 30 s) | `/api/auth/backend/introspect` | jw. |
 | weryfikacja X-Api-Token (na żywo, bez cache) | `/api/auth/backend/api-token/verify` | `X-Api-Token`, `X-Client-Ip`, `X-Client-User-Agent`, `X-Client-Path` (od 0.7.1 / 0.8.2) |
 | JWKS (podpis JWT) | `/.well-known/jwks.json` | — |

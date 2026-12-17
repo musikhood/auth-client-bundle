@@ -48,12 +48,23 @@ final class SecurityConfiguratorTest extends InstallTestCase
 
     public function testPim07ConfigurationNeedsNoChange(): void
     {
-        // An app integrated on 0.7: own `login` firewall + webhook via PUBLIC_ACCESS in the api firewall.
+        // An app integrated on 0.7 (own `login` firewall + webhook via PUBLIC_ACCESS in the api
+        // firewall), with login/turnstile added for 0.8.9.
         $this->put(SecurityConfigurator::PATH, $this->fixture('security.legacy07.yaml'));
 
         $change = (new SecurityConfigurator())->plan($this->projectDir);
 
         self::assertSame(ChangeKind::Unchanged, $change->kind, $change->summary);
+    }
+
+    public function testConfigurationFromBefore089AsksToAddTheTurnstileRoute(): void
+    {
+        $this->put(SecurityConfigurator::PATH, str_replace('login(/mfa|/turnstile)?', 'login(/mfa)?', $this->fixture('security.legacy07.yaml')));
+
+        $change = (new SecurityConfigurator())->plan($this->projectDir);
+
+        self::assertSame(ChangeKind::Manual, $change->kind);
+        self::assertStringContainsString('/api/login/turnstile', $change->summary);
     }
 
     public function testCustomFirewallsAreNeverRewritten(): void
