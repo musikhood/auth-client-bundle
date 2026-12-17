@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.10]
+
+### Fixed
+
+- `GET /api/login/turnstile` jest fail-open: błąd auth servera albo proxy przed nim (np. WAF, który nie dopuszcza
+  jeszcze nowej ścieżki — 403 HTML) daje `{enabled: false}` zamiast 503. W 0.8.9 strona logowania z nowym
+  auth-clientem nie dawała się wysłać, dopóki ścieżka była zablokowana. Bezpieczeństwo bez zmian: przy włączonym
+  Turnstile auth server odrzuca login bez tokenu (403 `turnstile_failed`).
+
 ## [0.8.9]
 
 ### Security

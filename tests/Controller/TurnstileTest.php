@@ -95,7 +95,7 @@ final class TurnstileTest extends TestCase
         self::assertSame(['enabled' => false], $this->body($this->config($this->json(404, ['error' => 'not found']))), 'auth server without Turnstile');
     }
 
-    public function testConfigAuthServerDownIs503(): void
+    public function testConfigReadFailureIsFailOpenWidgetOnly(): void
     {
         $controller = new TurnstileConfigController(
             new AuthBackendClient(new MockHttpClient(static fn () => throw new TransportException('down')), new NullLogger(), JwtTestKit::ISSUER, 'cid', 'csecret', 5.0, 10.0),
@@ -103,8 +103,10 @@ final class TurnstileTest extends TestCase
         );
 
         $response = $controller();
-        self::assertSame(503, $response->getStatusCode());
-        self::assertSame('auth_unavailable', $this->body($response)['code']);
+        // Only the widget settings: the auth server still refuses a login without a token.
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['enabled' => false], $this->body($response));
+        self::assertSame(['enabled' => false], $this->body($this->config($this->json(403, ['error' => 'blocked by proxy']))));
     }
 
     public function testConfigRouteIsPublic(): void
