@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.9]
+
+### Security
+
+- **Cloudflare Turnstile przy logowaniu** (2026-12). Auth server może wymagać Turnstile na logowaniu hasłem panelu
+  (włączany per panel w panelu administracyjnym auth servera). Bundle:
+  - `POST /api/login` przekazuje `turnstile_token` z body do `POST /api/auth/backend/login` (weryfikuje go tylko auth
+    server, bundle nic nie sprawdza);
+  - 403 `turnstile_failed` → 403 `{error, code: "turnstile_failed"}` (rozwiąż widget ponownie), 503
+    `turnstile_unavailable` → 503 z `Retry-After: 30` (Cloudflare nie odpowiada, fail-closed);
+  - nowa publiczna trasa `GET /api/login/turnstile` → `{enabled, siteKey?, action?}` (proxy do
+    `GET /api/auth/backend/login/turnstile` z Basic panelu; starszy auth server = `{enabled: false}`);
+  - `AuthBackendClient::login(..., ?string $turnstileToken)`, `AuthBackendClient::turnstileConfig()`,
+    `AuthBackendTurnstileException`.
+- **Uwaga przy aktualizacji:** `/api/login/turnstile` musi być publiczna. Projekt z ręcznym `security.yaml` dopisuje
+  `login/turnstile` do firewalla `login` i do reguły `PUBLIC_ACCESS` (`auth-client:doctor` pokaże brak). Bez nowego
+  bundla logowanie działa, dopóki Turnstile panelu jest wyłączony — po włączeniu każde logowanie dostaje 403.
+- **Porty:** pobierz `{enabled, siteKey, action}` z `GET /api/auth/backend/login/turnstile` (Basic) i wystaw je stronie
+  logowania; token widgetu (`cf-turnstile-response`) wyślij jako `turnstile_token` w body
+  `POST /api/auth/backend/login`; 403 `turnstile_failed` / 503 `turnstile_unavailable` przekaż frontowi z kodem.
+
 ## [0.8.8]
 
 ### Security

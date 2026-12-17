@@ -64,7 +64,7 @@ przeglądarka ──cookies──▶ backend panelu (ten bundle) ──HTTP Basi
   (role zmienione w panelu administracyjnym docierają w ≤30 s). Opcjonalnie własna tabela userów
   („[Lokalna kopia userów](#opcjonalnie-lokalna-kopia-userów-encja--tabela)”).
 - **Trasy publiczne** (jedno źródło w kodzie: `Musikhood\AuthClient\Routing\PublicRoutes`):
-  `/api/login`, `/api/login/mfa`, `/api/logout`, `/api/token/refresh`, `/api/token/invalidate`,
+  `/api/login`, `/api/login/mfa`, `/api/login/turnstile`, `/api/logout`, `/api/token/refresh`, `/api/token/invalidate`,
   `/api/session/mfa`, `/api/mfa/enrollment/request`, `/api/auth-client/webhook/user-invalidated`.
   Reszta `^/api` wymaga zalogowania.
 
@@ -123,7 +123,7 @@ security:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
             security: false
         login:
-            pattern: '^/api/(login|login/mfa|logout|token/refresh|token/invalidate|session/mfa|mfa/enrollment/request|auth-client/webhook/user-invalidated)$'
+            pattern: '^/api/(login|login/mfa|login/turnstile|logout|token/refresh|token/invalidate|session/mfa|mfa/enrollment/request|auth-client/webhook/user-invalidated)$'
             stateless: true
             security: false
         api:
@@ -135,7 +135,7 @@ security:
                 - Musikhood\AuthClient\Security\JwtCookieAuthenticator
             entry_point: Musikhood\AuthClient\Security\JwtCookieAuthenticator
     access_control:
-        - { path: '^/api/(login|login/mfa|logout|token/refresh|token/invalidate|session/mfa|mfa/enrollment/request|auth-client/webhook/user-invalidated)$', roles: PUBLIC_ACCESS }
+        - { path: '^/api/(login|login/mfa|login/turnstile|logout|token/refresh|token/invalidate|session/mfa|mfa/enrollment/request|auth-client/webhook/user-invalidated)$', roles: PUBLIC_ACCESS }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
 ```
 
@@ -553,6 +553,7 @@ Panel z polityką 2FA `off` (domyślnie) i user bez 2FA = zachowanie bajt w bajt
 | `POST` | `/api/logout` (alias `/api/token/invalidate`) | Czyści ciasteczka, unieważnia refresh token w auth serverze. |
 | `POST` | `/api/token/refresh` | Generuje nową parę ciasteczek z refresh tokena. |
 | `GET` | `/api/v1/user/me` | Zwraca dane zalogowanego użytkownika (`id`, `email`, `displayName`, `roles`, `disabled`). Czyta z lokalnej kopii — nie wymaga round-tripa do auth servera. |
+| `GET` | `/api/login/turnstile` | (0.8.9) Ustawienia widgetu Cloudflare Turnstile tego panelu: `{enabled, siteKey?, action?}` (z auth servera, `no-store`). Gdy `enabled` — formularz logowania renderuje widget i wysyła jego token jako `turnstile_token` w `POST /api/login`. Publiczny. |
 | `POST` | `/api/login/mfa` | (0.7) Drugi krok logowania 2FA: `{mfa_token, code \| recovery_code, remember_device?, device?}` → ciasteczka jak `/api/login`; z `remember_device` także HttpOnly `trusted_device` (0.8.8, 30 dni — bez niego kolejne logowanie zawsze wymaga kodu). Publiczny. |
 | `POST` | `/api/session/mfa` | (0.7) Step-up sesji po 403 `mfa_step_up`: `{code \| recovery_code, remember_device?, device?}` + ciasteczko `refresh_token` → nowe ciasteczka. Publiczny (autoryzacja refresh tokenem). |
 | `POST` | `/api/mfa/enrollment/request` | (0.7) Link do konfiguracji 2FA dla zalogowanego usera: `{password}` (wymagane aktualne hasło) + ciasteczko `refresh_token` → `{enrollment_url}`; 401 `invalid_credentials`, 409 `mfa_already_enabled`, 429. Publiczny (refresh token + hasło). |

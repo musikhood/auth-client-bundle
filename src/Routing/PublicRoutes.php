@@ -12,6 +12,7 @@ namespace Musikhood\AuthClient\Routing;
  *
  * Why public:
  *   - login / login/mfa: no session yet (mfa_token authorizes the second step);
+ *   - login/turnstile: Turnstile widget settings for the login page (public values only);
  *   - logout, token/refresh, token/invalidate: run while the access token may
  *     already be expired;
  *   - session/mfa, mfa/enrollment/request: authorize with the refresh_token
@@ -26,6 +27,7 @@ final class PublicRoutes
     public const PATHS = [
         '/api/login',
         '/api/login/mfa',
+        '/api/login/turnstile',
         '/api/logout',
         '/api/token/refresh',
         '/api/token/invalidate',
